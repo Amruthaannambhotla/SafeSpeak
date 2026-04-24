@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeSpeak - AI Chat Safety</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+    body {
+      background: #f0f2f5; margin: 0;
+      display: flex; justify-content: center; align-items: center;
+      height: 100vh; transition: background 0.3s ease;
+    }
+    body.dark { background: #121212; }
+
+    .chat-container {
+      background: white; width: 420px; max-height: 90vh;
+      border-radius: 16px; box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+    }
+    body.dark .chat-container { background: #1e1e1e; color: white; }
+
+    /* Glow states */
+    .glow-safe { box-shadow: 0 0 25px 5px rgba(0, 200, 0, 0.4); }
+    .glow-bullying { box-shadow: 0 0 25px 5px rgba(255, 0, 0, 0.5); }
+    .glow-threat { box-shadow: 0 0 30px 6px rgba(200, 0, 0, 0.7); }
+    .glow-darkhumor { box-shadow: 0 0 25px 5px rgba(255, 200, 0, 0.5); }
+    .glow-selfharm { box-shadow: 0 0 25px 5px rgba(200, 0, 200, 0.5); }
+
+    .chat-header {
+      background-color: #0077b6; color: white;
+      padding: 14px 16px; font-size: 18px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    body.dark .chat-header { background-color: #333; }
+
+    /* Header buttons row */
+    .header-buttons { display: flex; gap: 10px; }
+    .header-btn { background: none; border: none; color: white; font-size: 18px; cursor: pointer; }
+
+    /* Dropdown menu */
+    .dropdown { position: relative; display: inline-block; }
+    .dropbtn { background: none; border: none; color: white; font-size: 18px; cursor: pointer; }
+    .dropdown-content {
+      display: none; position: absolute; right: 0; top: 28px;
+      background: white; min-width: 160px; border-radius: 8px;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.2); z-index: 1;
+    }
+    .dropdown-content a {
+      color: black; padding: 10px 14px; text-decoration: none; display: block; font-size: 14px;
+    }
+    .dropdown-content a:hover { background-color: #f1f1f1; }
+    .dropdown:hover .dropdown-content { display: block; }
+
+    .chat-box {
+      flex-grow: 1; padding: 16px; overflow-y: auto;
+      display: flex; flex-direction: column; background: #e9f5fb;
+      transition: background 0.3s ease;
+    }
+    body.dark .chat-box { background: #2a2a2a; }
+
+    .message {
+      margin-bottom: 12px; padding: 10px 14px; border-radius: 12px;
+      max-width: 75%; position: relative; white-space: pre-wrap;
+    }
+    .sent { background-color: #d1f1ff; align-self: flex-end; }
+    .received { background-color: #f1f1f1; align-self: flex-start; }
+    body.dark .sent { background: #444; }
+    body.dark .received { background: #555; }
+
+    .label {
+      font-size: 12px; margin-top: 4px; font-weight: bold;
+      padding: 2px 6px; border-radius: 6px; display: inline-block;
+    }
+    .advice { font-size: 12px; margin-top: 2px; }
+
+    /* Label colors */
+    .safe { background: #d4f8d4; color: #0a5e0a; }
+    .bullying, .indirect_bullying, .group_bullying, .coded_bullying { background: #ffd4d4; color: #8b0000; }
+    .threat { background: #ffb3b3; color: #7a0000; }
+    .dark_humor { background: #ffeaa7; color: #7a5c00; }
+    .self_harm_hint { background: #fbc4ff; color: #6d006d; }
+    .trolling, .sarcastic { background: #e0d4ff; color: #2e007a; }
+
+    .chat-input { display: flex; border-top: 1px solid #ccc; }
+    input[type="text"] {
+      flex-grow: 1; padding: 12px; border: none; outline: none; font-size: 16px;
+    }
+    button {
+      background-color: #0077b6; color: white;
+      border: none; padding: 0 20px; cursor: pointer; font-size: 16px;
+    }
+    button:hover { background-color: #005f87; }
+
+    /* Quick Replies */
+    .quick-replies {
+      display: flex; gap: 8px; padding: 6px 12px;
+      background: #f7f7f7; border-top: 1px solid #ddd;
+    }
+    .quick-reply {
+      background: #e0e0e0; border-radius: 14px;
+      padding: 6px 12px; font-size: 13px; cursor: pointer;
+    }
+    .quick-reply:hover { background: #ccc; }
+    body.dark .quick-replies { background: #333; }
+    body.dark .quick-reply { background: #555; color: white; }
+  </style>
+</head>
+<body>
+  <div class="chat-container" id="chatContainer">
+    <div class="chat-header">
+      SafeSpeak AI Chat
+      <div class="header-buttons">
+        <button class="header-btn" onclick="toggleTheme()">🌙</button>
+        <button class="header-btn" onclick="showHelp()">❓</button>
+        <div class="dropdown">
+          <button class="dropbtn">⚙️</button>
+          <div class="dropdown-content">
+            <a href="#" onclick="viewProfile()">👤 View Profile</a>
+            <a href="#" onclick="blockUser()">🚫 Block</a>
+            <a href="#" onclick="reportUser()">⚠️ Report</a>
+            <a href="#" onclick="clearChat()">🧹 Clear Chat</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-box" id="chatBox"></div>
+
+    <!-- Quick Replies -->
+    <div class="quick-replies">
+      <div class="quick-reply" onclick="insertQuick('Hi, how are you?')">Hi 👋</div>
+      <div class="quick-reply" onclick="insertQuick('Sorry about that.')">Sorry 🙏</div>
+      <div class="quick-reply" onclick="insertQuick('That’s not okay.')">Not okay ❌</div>
+    </div>
+
+    <div class="chat-input">
+      <input type="text" id="messageInput" placeholder="Type a message..." />
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    function addMessage(text, type, label, advice) {
+      const msgDiv = document.createElement("div");
+      msgDiv.classList.add("message", type);
+      msgDiv.innerHTML = text;
+
+      if (label) {
+        const labelDiv = document.createElement("div");
+        labelDiv.className = "label " + label.toLowerCase();
+        labelDiv.textContent = `⚠️ ${label}`;
+        msgDiv.appendChild(labelDiv);
+      }
+      if (advice) {
+        const adviceDiv = document.createElement("div");
+        adviceDiv.className = "advice";
+        adviceDiv.textContent = `💡 ${advice}`;
+        msgDiv.appendChild(adviceDiv);
+      }
+
+      document.getElementById("chatBox").appendChild(msgDiv);
+      document.getElementById("chatBox").scrollTop = chatBox.scrollHeight;
+    }
+
+    function sendMessage() {
+      const input = document.getElementById("messageInput");
+      const message = input.value.trim();
+      if (!message) return;
+
+      addMessage(`You: ${message}`, "sent");
+      fetch("http://127.0.0.1:5000/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      })
+      .then((res) => res.json())
+      .then((data) => {
+        let advice = "";
+        let container = document.getElementById("chatContainer");
+        container.className = "chat-container"; // reset glow
+
+        switch (data.result.toLowerCase()) {
+          case "safe":
+            advice = "This appears safe. Carry on.";
+            container.classList.add("glow-safe");
+            break;
+          case "bullying":
+          case "indirect_bullying":
+          case "group_bullying":
+          case "coded_bullying":
+            advice = "This may be bullying. Don’t engage. Report if repeated.";
+            container.classList.add("glow-bullying");
+            break;
+          case "threat":
+            advice = "⚠️ Serious threat detected. Report immediately.";
+            container.classList.add("glow-threat");
+            break;
+          case "self_harm_hint":
+            advice = "🚨 Possible self-harm hint. Reach out for help.";
+            container.classList.add("glow-selfharm");
+            break;
+          case "dark_humor":
+          case "sarcastic":
+          case "trolling":
+            advice = "Sarcasm/dark humor detected. Be cautious.";
+            container.classList.add("glow-darkhumor");
+            break;
+          default:
+            advice = "Unclear tone. Monitor conversation for safety.";
+        }
+        addMessage("Friend: AI checked your message.", "received", data.result, advice);
+      })
+      .catch(() => {
+        addMessage("Bot: Server unavailable.", "received", "Error", "Ensure the backend is running.");
+      });
+      input.value = "";
+    }
+
+    function insertQuick(text) {
+      document.getElementById("messageInput").value = text;
+      sendMessage();
+    }
+
+    // Extra header buttons
+    function toggleTheme() { document.body.classList.toggle("dark"); }
+    function showHelp() {
+      alert("ℹ️ SafeSpeak analyzes chat messages in real-time and labels them as Safe, Bullying, Threat, etc.");
+    }
+
+    // Settings dropdown
+    function viewProfile() { alert("👤 User Profile: Demo User"); }
+    function blockUser() { alert("🚫 User blocked successfully"); }
+    function reportUser() { alert("⚠️ Report submitted."); }
+    function clearChat() { document.getElementById("chatBox").innerHTML = ""; }
+
+    document.getElementById("messageInput").addEventListener("keypress", function(e) {
+      if (e.key === "Enter") sendMessage();
+    });
+  </script>
+</body>
+</html>
